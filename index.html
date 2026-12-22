@@ -15,6 +15,7 @@
       --down: #dc2626;
       --accent: #38bdf8;
     }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -22,27 +23,40 @@
       color: var(--text);
       padding: 20px;
     }
-    .wrap { max-width: 1120px; margin: 0 auto; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
     h1 { margin: 0 0 6px; font-size: 24px; }
-    .meta { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+    .meta { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
     .cards {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 12px;
       margin-bottom: 20px;
+    }
+    @media (max-width: 980px) {
+      .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 14px;
+      min-width: 0;
     }
-    .card .label { color: var(--muted); font-size: 12px; }
+    .card .label { color: var(--muted); font-size: 12px; white-space: nowrap; }
     .card .val { font-size: 20px; font-weight: 700; margin-top: 4px; }
     .up { color: var(--up); }
     .down { color: var(--down); }
-    .links { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-    .links a {
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .toolbar a {
       color: var(--accent);
       text-decoration: none;
       background: var(--card);
@@ -51,21 +65,44 @@
       border-radius: 8px;
       font-size: 14px;
     }
+    .toolbar input {
+      margin-left: auto;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+      min-width: 210px;
+    }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
     table {
       width: 100%;
       border-collapse: collapse;
-      background: var(--card);
-      border-radius: 10px;
-      overflow: hidden;
       font-size: 14px;
+      min-width: 780px;
     }
     th, td {
       padding: 10px 12px;
       border-bottom: 1px solid var(--border);
       text-align: left;
+      white-space: nowrap;
     }
-    th { background: #0b1220; color: var(--muted); font-weight: 600; }
-    .empty { color: var(--muted); padding: 18px; text-align: center; }
+    th {
+      background: #0b1220;
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+    th:hover { color: var(--text); }
+    .empty { color: var(--muted); padding: 20px; text-align: center; }
   </style>
 </head>
 <body>
@@ -73,35 +110,93 @@
     <h1>VCP Screener Dashboard</h1>
     <div class="meta" id="meta">載入中…</div>
 
-    <div class="links">
+    <div class="toolbar">
       <a href="./reports/stocks.csv" target="_blank">下載 stocks.csv</a>
       <a href="./reports/latest.json" target="_blank">查看 latest.json</a>
       <a id="pdf-link" href="./reports/2026-12-18.pdf" target="_blank">開啟最新 PDF 報告</a>
+      <a id="breadth-link" href="./reports/breadth.pdf" target="_blank" style="display:none;">開啟 breadth.pdf</a>
+      <input id="search" type="search" placeholder="搜尋股票代號（如 0700.HK）…" />
     </div>
 
     <div class="cards" id="cards"></div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>股票</th>
-          <th>RS Rank</th>
-          <th>RS Rating</th>
-          <th>收市價</th>
-          <th>50-DMA</th>
-          <th>150-DMA</th>
-          <th>200-DMA</th>
-          <th>52週低</th>
-          <th>52週高</th>
-        </tr>
-      </thead>
-      <tbody id="rows">
-        <tr><td colspan="9" class="empty">載入資料中…</td></tr>
-      </tbody>
-    </table>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-key="Stock">股票</th>
+            <th data-key="RS_Rank">RS Rank</th>
+            <th data-key="RS_Rating">RS Rating</th>
+            <th data-key="Close">收市價</th>
+            <th data-key="SMA_50">50-DMA</th>
+            <th data-key="SMA_150">150-DMA</th>
+            <th data-key="SMA_200">200-DMA</th>
+            <th data-key="Low_52W">52週低</th>
+            <th data-key="High_52W">52週高</th>
+          </tr>
+        </thead>
+        <tbody id="rows">
+          <tr><td colspan="9" class="empty">載入資料中…</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 
   <script>
+    let allStocks = [];
+    let sortKey = "RS_Rank";
+    let sortAsc = false;
+
+    function renderRows() {
+      const q = (document.getElementById("search").value || "").trim().toLowerCase();
+      const filtered = allStocks.filter(r =>
+        String(r.Stock || "").toLowerCase().includes(q)
+      );
+
+      filtered.sort((a, b) => {
+        const av = a[sortKey];
+        const bv = b[sortKey];
+        const an = Number(av);
+        const bn = Number(bv);
+        let cmp = 0;
+        if (!Number.isNaN(an) && !Number.isNaN(bn)) {
+          cmp = an - bn;
+        } else {
+          cmp = String(av ?? "").localeCompare(String(bv ?? ""));
+        }
+        return sortAsc ? cmp : -cmp;
+      });
+
+      const tbody = document.getElementById("rows");
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty">${q ? "找不到符合搜尋嘅股票" : "今次篩選未有股票符合條件"}</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr>
+          <td><strong>${r.Stock ?? ""}</strong></td>
+          <td class="up">${r.RS_Rank ?? ""}</td>
+          <td>${r.RS_Rating ?? ""}</td>
+          <td>${r.Close ?? ""}</td>
+          <td>${r.SMA_50 ?? ""}</td>
+          <td>${r.SMA_150 ?? ""}</td>
+          <td>${r.SMA_200 ?? ""}</td>
+          <td>${r.Low_52W ?? ""}</td>
+          <td>${r.High_52W ?? ""}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function checkBreadth() {
+      try {
+        const r = await fetch("./reports/breadth.pdf", { method: "HEAD" });
+        if (r.ok) {
+          document.getElementById("breadth-link").style.display = "inline-block";
+        }
+      } catch (_) {}
+    }
+
     async function loadDashboard() {
       const res = await fetch("./reports/latest.json?t=" + Date.now());
       if (!res.ok) throw new Error("找不到 reports/latest.json");
@@ -116,38 +211,38 @@
       pdfLink.textContent = `開啟 ${studyDate}.pdf`;
 
       const s = data.stats || {};
+      const pctRising = Number(s.pct_200_rising ?? 0);
       const cards = [
         { label: "升跌比 (日)", val: `${s.adv ?? 0} : ${s.decl ?? 0}`, cls: (s.adv ?? 0) >= (s.decl ?? 0) ? "up" : "down" },
         { label: "升跌比 (週)", val: `${s.adv_w ?? 0} : ${s.decl_w ?? 0}`, cls: (s.adv_w ?? 0) >= (s.decl_w ?? 0) ? "up" : "down" },
         { label: "高於 20-DMA", val: `${Number(s.pct_20 ?? 0).toFixed(1)}%`, cls: "" },
         { label: "高於 50-DMA", val: `${Number(s.pct_50 ?? 0).toFixed(1)}%`, cls: "" },
         { label: "50 > 150 > 200-DMA", val: `${Number(s.pct_50_150_200 ?? 0).toFixed(1)}%`, cls: "" },
-        { label: "200-DMA 向上", val: `${Number(s.pct_200_rising ?? 0).toFixed(1)}%`, cls: "" }
+        { label: "200-DMA 向上", val: `${pctRising.toFixed(1)}%`, cls: pctRising >= 50 ? "up" : "" }
       ];
       document.getElementById("cards").innerHTML = cards.map(c =>
         `<div class="card"><div class="label">${c.label}</div><div class="val ${c.cls}">${c.val}</div></div>`
       ).join("");
 
-      const stocks = Array.isArray(data.stocks) ? data.stocks : [];
-      const tbody = document.getElementById("rows");
-      if (!stocks.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="empty">今次篩選未有股票符合條件</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = stocks.map(r => `
-        <tr>
-          <td><strong>${r.Stock ?? ""}</strong></td>
-          <td class="up">${r.RS_Rank ?? ""}</td>
-          <td>${r.RS_Rating ?? ""}</td>
-          <td>${r.Close ?? ""}</td>
-          <td>${r.SMA_50 ?? ""}</td>
-          <td>${r.SMA_150 ?? ""}</td>
-          <td>${r.SMA_200 ?? ""}</td>
-          <td>${r.Low_52W ?? ""}</td>
-          <td>${r.High_52W ?? ""}</td>
-        </tr>
-      `).join("");
+      allStocks = Array.isArray(data.stocks) ? data.stocks : [];
+      renderRows();
+      checkBreadth();
     }
+
+    document.querySelectorAll("th[data-key]").forEach(th => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.key;
+        if (sortKey === key) {
+          sortAsc = !sortAsc;
+        } else {
+          sortKey = key;
+          sortAsc = key === "Stock";
+        }
+        renderRows();
+      });
+    });
+
+    document.getElementById("search").addEventListener("input", renderRows);
 
     loadDashboard().catch(err => {
       document.getElementById("meta").textContent = "載入失敗：" + err.message;
