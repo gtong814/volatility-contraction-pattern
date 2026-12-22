@@ -1,13 +1,18 @@
 {
-  "updated_at": "2026-12-22T09:23:21",
-  "study_date": "2026-12-18",
+  "updated_at": "2026-12-22T17:04:45",
+  "study_date": "2026-12-17",
+  "filter_params": {
+    "min_price": 2.0,
+    "min_turnover": 1500000.0,
+    "min_rs_rank": 0.6831
+  },
   "stats": {
-    "adv": 11,
-    "decl": 5,
-    "adv_w": 4,
-    "decl_w": 12,
+    "adv": 7,
+    "decl": 9,
+    "adv_w": 6,
+    "decl_w": 10,
     "pct_20": 43.75,
-    "pct_50": 18.75,
+    "pct_50": 31.25,
     "pct_50_200": 18.75,
     "pct_50_150_200": 12.5,
     "pct_200_rising": 18.75
