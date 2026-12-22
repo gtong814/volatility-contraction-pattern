@@ -1,0 +1,17 @@
+{
+  "updated_at": "2026-12-22T09:23:21",
+  "study_date": "2026-12-18",
+  "stats": {
+    "adv": 11,
+    "decl": 5,
+    "adv_w": 4,
+    "decl_w": 12,
+    "pct_20": 43.75,
+    "pct_50": 18.75,
+    "pct_50_200": 18.75,
+    "pct_50_150_200": 12.5,
+    "pct_200_rising": 18.75
+  },
+  "index_in_strength": [],
+  "stocks": []
+}
