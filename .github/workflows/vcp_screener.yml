@@ -1,0 +1,37 @@
+name: VCP Screener
+
+on:
+  schedule:
+    - cron: "30 9 * * 1-5"   # 17:30 HKT (UTC+8) 週一至週五
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-vcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run VCP Screener
+        run: python scripts/screen_vcp.py --company-csv data/companylist.csv --report-dir reports
+
+      - name: Commit updated reports
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/stocks.csv reports/latest.json reports/breadth.pdf reports/*.pdf || true
+          git diff --staged --quiet || git commit -m "chore: update VCP screener report"
+          git push
