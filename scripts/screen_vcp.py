@@ -4,7 +4,6 @@ import argparse
 import glob
 import json
 import math
-import os
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -203,6 +202,9 @@ def run_screener(
     report_dir: Path,
     min_rs_rank_title: float = 0.6831,
     max_charts: int = 80,
+    min_price: float = 2.0,
+    min_turnover: float = 1_500_000.0,
+    force: bool = False,
 ) -> None:
     report_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir = report_dir / "_tmp_charts"
@@ -212,7 +214,7 @@ def run_screener(
     start_date = study_date - timedelta(days=365)
     out_pdf = report_dir / f"{study_date}.pdf"
 
-    if out_pdf.exists():
+    if out_pdf.exists() and not force:
         print(f"{out_pdf} already exists; skipping.")
         return
 
@@ -291,9 +293,9 @@ def run_screener(
                 current_close > sma_50,
                 current_close >= 1.4 * low_52w,
                 current_close >= 0.75 * high_52w,
-                turnover >= 1_500_000,
+                turnover >= min_turnover,
                 tr_10d < current_close * 0.08,
-                current_close > 10.0,
+                current_close > min_price,
             ]
             if all(conditions):
                 candidates.append(
@@ -403,6 +405,11 @@ def run_screener(
             {
                 "updated_at": datetime.now().isoformat(timespec="seconds"),
                 "study_date": study_date.isoformat(),
+                "filter_params": {
+                    "min_price": min_price,
+                    "min_turnover": min_turnover,
+                    "min_rs_rank": min_rs_rank_title,
+                },
                 "stats": stats,
                 "index_in_strength": index_names,
                 "stocks": results_df.to_dict(orient="records"),
@@ -428,6 +435,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--report-dir", type=Path, default=Path("reports"))
     parser.add_argument("--min-rs-rank", type=float, default=0.6831)
     parser.add_argument("--max-charts", type=int, default=80)
+    parser.add_argument("--min-price", type=float, default=2.0)
+    parser.add_argument("--min-turnover", type=float, default=1_500_000.0)
+    parser.add_argument("--force", action="store_true")
     return parser.parse_args()
 
 
@@ -438,4 +448,7 @@ if __name__ == "__main__":
         report_dir=args.report_dir,
         min_rs_rank_title=args.min_rs_rank,
         max_charts=args.max_charts,
+        min_price=args.min_price,
+        min_turnover=args.min_turnover,
+        force=args.force,
     )
